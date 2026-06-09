@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>节奏弹跳球 - 微信小程序版</title>
+    <style>
+        :root {
+            --bg: #0a0a1a;
+            --surface: #12122a;
+            --primary: #ff4757;
+            --primary-glow: #ff6b81;
+            --accent: #ffa502;
+            --text: #e0e0e0;
+            --text-secondary: #a0a0b8;
+            --ground: #1a1a3e;
+            --beat-line: #ff4757;
+            --card-bg: #161630;
+            --input-bg: #1e1e38;
+            --slider-track: #2a2a4a;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 顶部导航栏 */
+        .nav-bar {
+            width: 100%;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--surface);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            position: relative;
+            z-index: 10;
+        }
+        .nav-title {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            background: linear-gradient(135deg, #ff6b81, #ffa502);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .nav-icon {
+            font-size: 22px;
+            margin-right: 8px;
+        }
+
+        /* 主内容区 */
+        .main-container {
+            flex: 1;
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            padding: 0 16px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* 搜索区域 */
+        .search-section {
+            padding: 16px 0 8px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .search-input-wrap {
+            flex: 1;
+            position: relative;
+        }
+        .search-input {
+            width: 100%;
+            height: 46px;
+            border-radius: 23px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            background: var(--input-bg);
+            color: var(--text);
+            font-size: 15px;
+            padding: 0 44px 0 18px;
+            outline: none;
+            transition: all 0.3s;
+            letter-spacing: 0.3px;
+        }
+        .search-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 20px rgba(255, 71, 87, 0.2);
+        }
+        .search-input::placeholder {
+            color: #6a6a88;
+            font-size: 14px;
+        }
+        .search-icon {
+            position: absolute;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 20px;
+            pointer-events: none;
+            opacity: 0.6;
+        }
+        .search-btn {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, #ff4757, #ff6b81);
+            color: #fff;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.25s;
+            box-shadow: 0 4px 16px rgba(255, 71, 87, 0.35);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .search-btn:active {
+            transform: scale(0.92);
+            box-shadow: 0 2px 8px rgba(255, 71, 87, 0.25);
+        }
+        .search-btn.playing {
+            background: linear-gradient(135deg, #ffa502, #ff6348);
+            box-shadow: 0 4px 20px rgba(255, 165, 2, 0.45);
+            animation: btnPulse 0.5s ease-in-out infinite;
+        }
+        @keyframes btnPulse {
+            0%,
+            100% {
+                box-shadow: 0 4px 20px rgba(255, 165, 2, 0.45);
+            }
+            50% {
+                box-shadow: 0 4px 32px rgba(255, 165, 2, 0.7);
+            }
+        }
+
+        /* Canvas容器 */
+        .canvas-container {
+            width: 100%;
+            aspect-ratio: 1 / 0.85;
+            max-height: 420px;
+            border-radius: 20px;
+            overflow: hidden;
+            background: var(--card-bg);
+            margin: 8px 0 12px;
+            position: relative;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* BPM显示 */
+        .bpm-display {
+            position: absolute;
+            top: 14px;
+            right: 18px;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 12px;
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            pointer-events: none;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .bpm-number {
+            font-size: 26px;
+            font-weight: 800;
+            color: #ff6b81;
+            letter-spacing: -1px;
+            line-height: 1;
+        }
+        .bpm-label {
+            font-size: 11px;
+            color: #a0a0b8;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        /* 节拍指示点 */
+        .beat-indicator {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            pointer-events: none;
+        }
+        .beat-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.25);
+            transition: all 0.1s ease-out;
+        }
+        .beat-dot.active {
+            background: #ff4757;
+            box-shadow: 0 0 14px #ff4757, 0 0 28px rgba(255, 71, 87, 0.6);
+            transform: scale(1.6);
+        }
+        .beat-dot.strong {
+            width: 10px;
+            height: 10px;
+        }
+
+        /* 控制区域 */
+        .controls-section {
+            padding: 8px 0 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .slider-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .slider-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            width: 36px;
+            text-align: center;
+            flex-shrink: 0;
+            letter-spacing: 0.5px;
+        }
+        .slider-value {
+            font-size: 13px;
+            font-weight: 700;
+            color: #ff6b81;
+            width: 40px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        /* 自定义滑块 */
+        .custom-slider-wrap {
+            flex: 1;
+            position: relative;
+            height: 36px;
+            display: flex;
+            align-items: center;
+        }
+        .custom-slider-track {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: var(--slider-track);
+            position: relative;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .custom-slider-fill {
+            height: 100%;
+            border-radius: 3px;
+            background: linear-gradient(90deg, #ff4757, #ff6b81);
+            position: absolute;
+            left: 0;
+            top: 0;
+            pointer-events: none;
+            transition: width 0.05s linear;
+        }
+        .custom-slider-thumb {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #fff;
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+            pointer-events: none;
+            transition: left 0.05s linear;
+            border: 3px solid #ff4757;
+        }
+
+        /* 按钮行 */
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .ctrl-btn {
+            flex: 1;
+            min-width: 70px;
+            height: 42px;
+            border-radius: 21px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: var(--card-bg);
+            color: var(--text);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            letter-spacing: 0.5px;
+            transition: all 0.2s;
+            -webkit-tap-highlight-color: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        .ctrl-btn:active {
+            transform: scale(0.95);
+            background: #1e1e40;
+        }
+        .ctrl-btn.highlight {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+            font-weight: 700;
+            box-shadow: 0 4px 14px rgba(255, 71, 87, 0.3);
+        }
+        .ctrl-btn.tap-active {
+            background: #ffa502;
+            border-color: #ffa502;
+            color: #fff;
+            animation: tapFlash 0.2s ease-out;
+        }
+        @keyframes tapFlash {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 0 rgba(255, 165, 2, 0.8);
+            }
+            100% {
+                transform: scale(1.08);
+                box-shadow: 0 0 30px rgba(255, 165, 2, 0);
+            }
+        }
+
+        /* 歌曲信息提示 */
+        .song-hint {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-align: center;
+            min-height: 20px;
+            letter-spacing: 0.3px;
+            transition: all 0.3s;
+        }
+        .song-hint.match {
+            color: #4ecb71;
+        }
+
+        /* 预设歌曲快捷选择 */
+        .preset-scroll {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 4px 0 8px;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .preset-scroll::-webkit-scrollbar {
+            display: none;
+        }
+        .preset-chip {
+            flex-shrink: 0;
+            padding: 8px 15px;
+            border-radius: 18px;
+            background: var(--card-bg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 13px;
+            cursor: pointer;
+            white-space: nowrap;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .preset-chip:active {
+            background: #2a2a4a;
+            border-color: var(--primary);
+            color: #fff;
+        }
+        .preset-chip .chip-bpm {
+            font-weight: 700;
+            color: #ff6b81;
+            margin-left: 4px;
+        }
+
+        /* 响应式 */
+        @media (max-width: 360px) {
+            .canvas-container {
+                max-height: 320px;
+            }
+            .ctrl-btn {
+                font-size: 12px;
+                height: 36px;
+                border-radius: 18px;
+            }
+            .bpm-number {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 导航栏 -->
+    <div class="nav-bar">
+        <span class="nav-icon">🎵</span>
+        <span class="nav-title">节奏弹跳球</span>
+    </div>
+
+    <!-- 主容器 -->
+    <div class="main-container" id="mainContainer">
+        <!-- 搜索区 -->
+        <div class="search-section">
+            <div class="search-input-wrap">
+                <input
+                type="text"
+                class="search-input"
+                id="songInput"
+                placeholder="输入歌曲名字..."
+                autocomplete="off"
+                >
+                <span class="search-icon">🔍</span>
+            </div>
+            <button class="search-btn" id="playBtn" title="开始/停止">▶</button>
+        </div>
+
+        <!-- Canvas动画区 -->
+        <div class="canvas-container" id="canvasContainer">
+            <canvas id="bounceCanvas"></canvas>
+            <!-- BPM浮层 -->
+            <div class="bpm-display">
+                <span class="bpm-number" id="bpmDisplay">120</span>
+                <span class="bpm-label">BPM</span>
+            </div>
+            <!-- 节拍指示点 -->
+            <div class="beat-indicator" id="beatIndicator">
+                <span class="beat-dot strong"></span>
+                <span class="beat-dot"></span>
+                <span class="beat-dot"></span>
+                <span class="beat-dot"></span>
+            </div>
+        </div>
+
+        <!-- 歌曲提示 -->
+        <div class="song-hint" id="songHint">输入歌曲名或使用预设曲目 🎶</div>
+
+        <!-- 预设歌曲 -->
+        <div class="preset-scroll" id="presetScroll">
+            <span class="preset-chip" data-bpm="96" data-name="Shape of You">Shape of You<span class="chip-bpm">96</span></span>
+            <span class="preset-chip" data-bpm="115" data-name="Uptown Funk">Uptown Funk<span class="chip-bpm">115</span></span>
+            <span class="preset-chip" data-bpm="90" data-name="告白气球">告白气球<span class="chip-bpm">90</span></span>
+            <span class="preset-chip" data-bpm="100" data-name="青花瓷">青花瓷<span class="chip-bpm">100</span></span>
+            <span class="preset-chip" data-bpm="128" data-name="Faded">Faded<span class="chip-bpm">128</span></span>
+            <span class="preset-chip" data-bpm="72" data-name="Someone Like You">Someone Like You<span class="chip-bpm">72</span></span>
+            <span class="preset-chip" data-bpm="140" data-name="起风了">起风了<span class="chip-bpm">140</span></span>
+            <span class="preset-chip" data-bpm="85" data-name="七里香">七里香<span class="chip-bpm">85</span></span>
+        </div>
+
+        <!-- 控制区 -->
+        <div class="controls-section">
+            <!-- BPM滑块 -->
+            <div class="slider-group">
+                <span class="slider-label">BPM</span>
+                <div class="custom-slider-wrap" id="sliderWrap">
+                    <div class="custom-slider-track" id="sliderTrack">
+                        <div class="custom-slider-fill" id="sliderFill"></div>
+                        <div class="custom-slider-thumb" id="sliderThumb"></div>
+                    </div>
+                </div>
+                <span class="slider-value" id="sliderValue">120</span>
+            </div>
+
+            <!-- 按钮行 -->
+            <div class="btn-row">
+                <button class="ctrl-btn" id="tapTempoBtn">👆 打拍子</button>
+                <button class="ctrl-btn" id="halfBpmBtn">÷2</button>
+                <button class="ctrl-btn" id="doubleBpmBtn">×2</button>
+                <button class="ctrl-btn" id="resetBpmBtn">↺</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ============ DOM元素 ============
+            const canvasEl = document.getElementById('bounceCanvas');
+            const canvasContainer = document.getElementById('canvasContainer');
+            const playBtn = document.getElementById('playBtn');
+            const songInput = document.getElementById('songInput');
+            const songHint = document.getElementById('songHint');
+            const bpmDisplay = document.getElementById('bpmDisplay');
+            const sliderValue = document.getElementById('sliderValue');
+            const sliderTrack = document.getElementById('sliderTrack');
+            const sliderFill = document.getElementById('sliderFill');
+            const sliderThumb = document.getElementById('sliderThumb');
+            const sliderWrap = document.getElementById('sliderWrap');
+            const tapTempoBtn = document.getElementById('tapTempoBtn');
+            const beatIndicator = document.getElementById('beatIndicator');
+            const presetScroll = document.getElementById('presetScroll');
+
+            // ============ 状态变量 ============
+            let bpm = 120;
+            let isPlaying = false;
+            let beatInterval = 60000 / bpm; // ms per beat
+            let animationId = null;
+            let lastBeatTime = 0;
+            let currentBeatIndex = 0; // 0=强拍, 1,2,3=弱拍 (4/4拍)
+            let beatsPerMeasure = 4;
+            let beatPhase = 0; // 0~1 当前节拍周期中的位置
+
+            // 打拍子相关
+            let tapTimes = [];
+            let tapTimeout = null;
+            const TAP_RESET_MS = 2200; // 超过2.2秒不打拍子就重置
+
+            // 粒子系统
+            let particles = [];
+            const MAX_PARTICLES = 80;
+
+            // Canvas相关
+            let ctx = null;
+            let canvasWidth = 0;
+            let canvasHeight = 0;
+            let dpr = 1;
+            let groundY = 0;
+            let ballRadius = 0;
+            let maxJumpHeight = 0;
+
+            // 预设歌曲BPM库
+            const songBpmLibrary = {
+                'shape of you': { bpm: 96, artist: 'Ed Sheeran' },
+                'uptown funk': { bpm: 115, artist: 'Bruno Mars' },
+                '告白气球': { bpm: 90, artist: '周杰伦' },
+                '青花瓷': { bpm: 100, artist: '周杰伦' },
+                'faded': { bpm: 128, artist: 'Alan Walker' },
+                'someone like you': { bpm: 72, artist: 'Adele' },
+                '起风了': { bpm: 140, artist: '买辣椒也用券' },
+                '七里香': { bpm: 85, artist: '周杰伦' },
+                'blinding lights': { bpm: 171, artist: 'The Weeknd' },
+                'despacito': { bpm: 178, artist: 'Luis Fonsi' },
+                'see you again': { bpm: 80, artist: 'Wiz Khalifa' },
+                'hello': { bpm: 158, artist: 'Adele' },
+                '稻香': { bpm: 82, artist: '周杰伦' },
+                '夜曲': { bpm: 84, artist: '周杰伦' },
+                '晴天': { bpm: 68, artist: '周杰伦' },
+                '平凡之路': { bpm: 84, artist: '朴树' },
+                '光年之外': { bpm: 88, artist: '邓紫棋' },
+                '演员': { bpm: 72, artist: '薛之谦' },
+                '年少有为': { bpm: 76, artist: '李荣浩' },
+                'dance monkey': { bpm: 98, artist: 'Tones and I' },
+                'bad guy': { bpm: 135, artist: 'Billie Eilish' },
+                'stay': { bpm: 170, artist: 'The Kid LAROI' },
+                'levitating': { bpm: 103, artist: 'Dua Lipa' },
+                'closer': { bpm: 95, artist: 'The Chainsmokers' },
+                'something just like this': { bpm: 103, artist: 'Coldplay' },
+            };
+
+            // ============ Canvas初始化 ============
+            function initCanvas() {
+                const rect = canvasContainer.getBoundingClientRect();
+                dpr = Math.min(window.devicePixelRatio || 1, 2); // 限制像素比以保证性能
+                canvasWidth = rect.width;
+                canvasHeight = rect.height;
+
+                canvasEl.width = canvasWidth * dpr;
+                canvasEl.height = canvasHeight * dpr;
+                canvasEl.style.width = canvasWidth + 'px';
+                canvasEl.style.height = canvasHeight + 'px';
+
+                ctx = canvasEl.getContext('2d');
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.scale(dpr, dpr);
+
+                // 计算弹跳区域参数
+                groundY = canvasHeight * 0.82;
+                ballRadius = Math.max(canvasWidth * 0.045, 16);
+                maxJumpHeight = canvasHeight * 0.55;
+            }
+
+            // ============ 粒子类 ============
+            class Particle {
+                constructor(x, y, color, size, vx, vy, life) {
+                    this.x = x;
+                    this.y = y;
+                    this.color = color;
+                    this.size = size;
+                    this.vx = vx;
+                    this.vy = vy;
+                    this.life = life;
+                    this.maxLife = life;
+                    this.gravity = 0.15;
+                }
+
+                update() {
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    this.vy += this.gravity;
+                    this.life--;
+                    this.size *= 0.995;
+                }
+
+                draw(ctx) {
+                    const alpha = this.life / this.maxLife;
+                    const size = this.size * (0.6 + 0.4 * alpha);
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = this.color;
+                    ctx.shadowColor = this.color;
+                    ctx.shadowBlur = size * 2;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                get dead() {
+                    return this.life <= 0;
+                }
+            }
+
+            // ============ 生成节拍粒子 ============
+            function spawnBeatParticles(x, y, isStrongBeat) {
+                const count = isStrongBeat ? 18 : 10;
+                const baseSpeed = isStrongBeat ? 6 : 3.5;
+                const colors = isStrongBeat ?
+                    ['#ff4757', '#ff6b81', '#ffa502', '#ff6348', '#ffdd59', '#fff'] :
+                    ['#ff6b81', '#ff8e9e', '#ffa502', '#ffcc70'];
+
+                for (let i = 0; i < count; i++) {
+                    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.8;
+                    const speed = baseSpeed * (0.5 + Math.random() * 1.5);
+                    const vx = Math.cos(angle) * speed;
+                    const vy = Math.sin(angle) * speed - (isStrongBeat ? Math.random() * 5 : Math.random() * 3);
+                    const size = 1.5 + Math.random() * (isStrongBeat ? 5 : 3.5);
+                    const life = 25 + Math.floor(Math.random() * 35);
+                    const color = colors[Math.floor(Math.random() * colors.length)];
+                    particles.push(new Particle(x, y, color, size, vx, vy, life));
+                }
+
+                // 限制粒子总数
+                while (particles.length > MAX_PARTICLES) {
+                    particles.shift();
+                }
+            }
+
+            // ============ 绘制函数 ============
+            function drawBackground() {
+                // 渐变背景
+                const bgGrad = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+                bgGrad.addColorStop(0, '#0d0d28');
+                bgGrad.addColorStop(0.5, '#111130');
+                bgGrad.addColorStop(1, '#0a0a20');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+                // 装饰性网格线
+                ctx.strokeStyle = 'rgba(255,255,255,0.015)';
+                ctx.lineWidth = 1;
+                const gridSpacing = 40;
+                for (let x = gridSpacing; x < canvasWidth; x += gridSpacing) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, canvasHeight);
+                    ctx.stroke();
+                }
+                for (let y = gridSpacing; y < canvasHeight; y += gridSpacing) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(canvasWidth, y);
+                    ctx.stroke();
+                }
+            }
+
+            function drawGround() {
+                // 地面主体
+                const groundGrad = ctx.createLinearGradient(0, groundY, 0, canvasHeight);
+                groundGrad.addColorStop(0, 'rgba(30,30,60,0.9)');
+                groundGrad.addColorStop(0.03, 'rgba(40,40,75,0.95)');
+                groundGrad.addColorStop(0.15, 'rgba(20,20,45,0.98)');
+                groundGrad.addColorStop(1, 'rgba(10,10,25,1)');
+                ctx.fillStyle = groundGrad;
+                ctx.fillRect(0, groundY, canvasWidth, canvasHeight - groundY);
+
+                // 地面发光边线
+                const edgeGrad = ctx.createLinearGradient(0, groundY - 2, 0, groundY + 4);
+                edgeGrad.addColorStop(0, 'rgba(255,71,87,0)');
+                edgeGrad.addColorStop(0.4, 'rgba(255,71,87,0.5)');
+                edgeGrad.addColorStop(1, 'rgba(255,71,87,0)');
+                ctx.fillStyle = edgeGrad;
+                ctx.fillRect(0, groundY - 2, canvasWidth, 6);
+
+                // 节拍标记线
+                const markSpacing = canvasWidth / (beatsPerMeasure + 1);
+                for (let i = 1; i <= beatsPerMeasure; i++) {
+                    const mx = markSpacing * i;
+                    const isStrong = i === 1;
+                    ctx.fillStyle = isStrong ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.07)';
+                    ctx.fillRect(mx - 1, groundY + 4, isStrong ? 3 : 1.5, 20);
+                }
+            }
+
+            function drawBall(x, y, radius, phase) {
+                // 球的阴影在地面
+                if (y < groundY - radius) {
+                    const shadowAlpha = 0.3 * (1 - (groundY - radius - y) / maxJumpHeight);
+                    const shadowScale = 1 + (groundY - radius - y) / maxJumpHeight * 0.5;
+                    ctx.fillStyle = `rgba(0,0,0,${shadowAlpha})`;
+                    ctx.beginPath();
+                    ctx.ellipse(x, groundY + 3, radius * shadowScale, radius * 0.25 * shadowScale, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 球的发光光晕
+                const glowGrad = ctx.createRadialGradient(x, y, radius * 0.3, x, y, radius * 2.2);
+                glowGrad.addColorStop(0, 'rgba(255,107,129,0.5)');
+                glowGrad.addColorStop(0.4, 'rgba(255,71,87,0.2)');
+                glowGrad.addColorStop(1, 'rgba(255,71,87,0)');
+                ctx.fillStyle = glowGrad;
+                ctx.beginPath();
+                ctx.arc(x, y, radius * 2.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 球主体渐变
+                const ballGrad = ctx.createRadialGradient(x - radius * 0.25, y - radius * 0.3, radius * 0.1, x, y,
+                radius);
+                ballGrad.addColorStop(0, '#ffb8c6');
+                ballGrad.addColorStop(0.3, '#ff6b81');
+                ballGrad.addColorStop(0.7, '#e8455b');
+                ballGrad.addColorStop(1, '#b83240');
+                ctx.fillStyle = ballGrad;
+                ctx.beginPath();
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 高光点
+                const highlightGrad = ctx.createRadialGradient(x - radius * 0.3, y - radius * 0.35, radius * 0.05, x, y,
+                    radius);
+                highlightGrad.addColorStop(0, 'rgba(255,255,255,0.8)');
+                highlightGrad.addColorStop(0.4, 'rgba(255,255,255,0.2)');
+                highlightGrad.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = highlightGrad;
+                ctx.beginPath();
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 边缘光
+                ctx.strokeStyle = 'rgba(255,180,190,0.35)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(x, y, radius - 1, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            function drawParticles() {
+                for (const p of particles) {
+                    p.draw(ctx);
+                }
+            }
+
+            // ============ 节拍指示器更新 ============
+            function updateBeatIndicator(beatIndex) {
+                const dots = beatIndicator.querySelectorAll('.beat-dot');
+                dots.forEach((dot, i) => {
+                    dot.classList.remove('active');
+                    if (i === beatIndex % beatsPerMeasure) {
+                        dot.classList.add('active');
+                    }
+                });
+            }
+
+            // ============ 主渲染循环 ============
+            function render(timestamp) {
+                if (!isPlaying) {
+                    // 静止状态仍然绘制，但不更新动画
+                    drawBackground();
+                    drawGround();
+                    const ballX = canvasWidth / 2;
+                    const ballY = groundY - ballRadius; // 球在地面上
+                    drawBall(ballX, ballY, ballRadius, 0);
+                    drawParticles();
+                    // 缓慢衰减粒子
+                    particles = particles.filter(p => !p.dead);
+                    for (const p of particles) {
+                        p.update();
+                    }
+                    animationId = requestAnimationFrame(render);
+                    return;
+                }
+
+                if (!lastBeatTime) {
+                    lastBeatTime = timestamp;
+                }
+
+                const elapsed = timestamp - lastBeatTime;
+                beatPhase = elapsed / beatInterval;
+
+                // 检查是否经过节拍点
+                if (beatPhase >= 1.0) {
+                    const beatCount = Math.floor(beatPhase);
+                    lastBeatTime += beatCount * beatInterval;
+                    beatPhase -= beatCount;
+                    currentBeatIndex = (currentBeatIndex + beatCount) % beatsPerMeasure;
+
+                    // 每个节拍点触发效果
+                    for (let b = 0; b < beatCount; b++) {
+                        const bi = (currentBeatIndex - beatCount + b + 1 + beatsPerMeasure) % beatsPerMeasure;
+                        const isStrong = bi === 0;
+                        const ballX = canvasWidth / 2;
+                        const ballY = groundY - ballRadius;
+                        spawnBeatParticles(ballX, ballY, isStrong);
+                        updateBeatIndicator(bi);
+                        // 触觉反馈（如果支持）
+                        if (navigator.vibrate && b === beatCount - 1) {
+                            navigator.vibrate(isStrong ? 20 : 10);
+                        }
+                    }
+                }
+
+                // 计算小球位置 - 使用抛物线弹跳模型
+                // phase: 0=触地, 0.5=最高点, 1=再次触地
+                const phase = beatPhase;
+                const normalizedPhase = phase % 1.0;
+                // y = groundY - radius - jumpHeight * 4 * phase * (1 - phase)
+                const jumpHeight = maxJumpHeight * (currentBeatIndex === 0 ? 1.0 : 0.65);
+                const yOffset = jumpHeight * 4 * normalizedPhase * (1 - normalizedPhase);
+                const ballX = canvasWidth / 2;
+                const ballY = groundY - ballRadius - yOffset;
+
+                // 更新粒子
+                particles = particles.filter(p => !p.dead);
+                for (const p of particles) {
+                    p.update();
+                }
+
+                // 绘制
+                drawBackground();
+                drawGround();
+                drawBall(ballX, ballY, ballRadius, normalizedPhase);
+                drawParticles();
+
+                // 更新BPM显示（平滑）
+                bpmDisplay.textContent = Math.round(bpm);
+
+                animationId = requestAnimationFrame(render);
+            }
+
+            // ============ 开始/停止动画 ============
+            function startAnimation() {
+                if (animationId) {
+                    cancelAnimationFrame(animationId);
+                    animationId = null;
+                }
+                lastBeatTime = 0;
+                currentBeatIndex = 0;
+                beatPhase = 0;
+                particles = [];
+                isPlaying = true;
+                playBtn.classList.add('playing');
+                playBtn.textContent = '⏸';
+                updateBeatIndicator(0);
+                animationId = requestAnimationFrame(render);
+            }
+
+            function stopAnimation() {
+                isPlaying = false;
+                playBtn.classList.remove('playing');
+                playBtn.textContent = '▶';
+                lastBeatTime = 0;
+                currentBeatIndex = 0;
+                beatPhase = 0;
+                updateBeatIndicator(-1); // 清除指示器
+                const dots = beatIndicator.querySelectorAll('.beat-dot');
+                dots.forEach(d => d.classList.remove('active'));
+            }
+
+            function togglePlay() {
+                if (isPlaying) {
+                    stopAnimation();
+                } else {
+                    startAnimation();
+                }
+            }
+
+            // ============ BPM更新 ============
+            function updateBPM(newBpm) {
+                bpm = Math.max(30, Math.min(300, newBpm));
+                bpm = Math.round(bpm);
+                beatInterval = 60000 / bpm;
+                bpmDisplay.textContent = bpm;
+                sliderValue.textContent = bpm;
+                updateSliderUI();
+                // 重置节拍计时
+                if (isPlaying) {
+                    lastBeatTime = 0;
+                    currentBeatIndex = 0;
+                    beatPhase = 0;
+                }
+                // 更新预设歌曲匹配
+                checkSongMatch(songInput.value.trim());
+            }
+
+            function updateSliderUI() {
+                const minBpm = 30;
+                const maxBpm = 300;
+                const percent = ((bpm - minBpm) / (maxBpm - minBpm)) * 100;
+                sliderFill.style.width = percent + '%';
+                sliderThumb.style.left = percent + '%';
+            }
+
+            // ============ 滑块交互 ============
+            function getSliderPercent(clientX) {
+                const rect = sliderTrack.getBoundingClientRect();
+                const x = clientX - rect.left;
+                return Math.max(0, Math.min(1, x / rect.width));
+            }
+
+            function onSliderStart(e) {
+                e.preventDefault();
+                const percent = getSliderPercent(e.touches ? e.touches[0].clientX : e.clientX);
+                const newBpm = 30 + percent * 270;
+                updateBPM(newBpm);
+
+                function onMove(ev) {
+                    const p = getSliderPercent(ev.touches ? ev.touches[0].clientX : ev.clientX);
+                    const nb = 30 + p * 270;
+                    updateBPM(nb);
+                }
+
+                function onEnd() {
+                    document.removeEventListener('touchmove', onMove, { passive: false });
+                    document.removeEventListener('touchend', onEnd);
+                    document.removeEventListener('mousemove', onMove);
+                    document.removeEventListener('mouseup', onEnd);
+                }
+
+                document.addEventListener('touchmove', onMove, { passive: false });
+                document.addEventListener('touchend', onEnd);
+                document.addEventListener('mousemove', onMove);
+                document.addEventListener('mouseup', onEnd);
+            }
+
+            sliderTrack.addEventListener('touchstart', onSliderStart, { passive: false });
+            sliderTrack.addEventListener('mousedown', onSliderStart);
+
+            // ============ 打拍子功能 ============
+            function onTapTempo() {
+                const now = Date.now();
+
+                // 视觉反馈
+                tapTempoBtn.classList.add('tap-active');
+                setTimeout(() => tapTempoBtn.classList.remove('tap-active'), 180);
+
+                // 重置超时计时器
+                if (tapTimeout) {
+                    clearTimeout(tapTimeout);
+                }
+                tapTimeout = setTimeout(() => {
+                    tapTimes = [];
+                    songHint.textContent = '打拍子已重置，请重新点击 👆';
+                    songHint.className = 'song-hint';
+                }, TAP_RESET_MS);
+
+                tapTimes.push(now);
+
+                // 只保留最近8次点击
+                if (tapTimes.length > 8) {
+                    tapTimes.shift();
+                }
+
+                // 需要至少3次点击来计算BPM
+                if (tapTimes.length >= 3) {
+                    const intervals = [];
+                    for (let i = 1; i < tapTimes.length; i++) {
+                        intervals.push(tapTimes[i] - tapTimes[i - 1]);
+                    }
+                    // 去掉最大和最小间隔，取平均
+                    if (intervals.length >= 3) {
+                        intervals.sort((a, b) => a - b);
+                        const trimmed = intervals.slice(1, -1);
+                        const avgInterval = trimmed.reduce((a, b) => a + b, 0) / trimmed.length;
+                        const calculatedBpm = Math.round(60000 / avgInterval);
+                        if (calculatedBpm >= 30 && calculatedBpm <= 300) {
+                            updateBPM(calculatedBpm);
+                            songHint.textContent = `检测到 BPM: ${calculatedBpm}（点击 ${tapTimes.length} 次）`;
+                            songHint.className = 'song-hint match';
+                        }
+                    } else if (intervals.length >= 1) {
+                        const avgInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+                        const calculatedBpm = Math.round(60000 / avgInterval);
+                        if (calculatedBpm >= 30 && calculatedBpm <= 300) {
+                            updateBPM(calculatedBpm);
+                            songHint.textContent = `预估 BPM: ${calculatedBpm}（继续点击更准确）`;
+                            songHint.className = 'song-hint match';
+                        }
+                    }
+                } else if (tapTimes.length === 2) {
+                    const interval = tapTimes[1] - tapTimes[0];
+                    const calculatedBpm = Math.round(60000 / interval);
+                    if (calculatedBpm >= 30 && calculatedBpm <= 300) {
+                        updateBPM(calculatedBpm);
+                        songHint.textContent = `初步 BPM: ${calculatedBpm}（再点一次确认）`;
+                        songHint.className = 'song-hint match';
+                    }
+                } else {
+                    songHint.textContent = '继续点击来打拍子... 👆';
+                    songHint.className = 'song-hint';
+                }
+
+                // 振动反馈
+                if (navigator.vibrate) {
+                    navigator.vibrate(12);
+                }
+            }
+
+            tapTempoBtn.addEventListener('click', onTapTempo);
+            tapTempoBtn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                onTapTempo();
+            });
+
+            // ============ 歌曲匹配 ============
+            function checkSongMatch(query) {
+                if (!query || query.trim().length < 1) {
+                    songHint.textContent = '输入歌曲名或使用预设曲目 🎶';
+                    songHint.className = 'song-hint';
+                    return null;
+                }
+                const q = query.trim().toLowerCase();
+                // 精确匹配
+                if (songBpmLibrary[q]) {
+                    const info = songBpmLibrary[q];
+                    songHint.textContent = `✅ ${info.artist ? info.artist + ' - ' : ''}BPM: ${info.bpm}`;
+                    songHint.className = 'song-hint match';
+                    return info;
+                }
+                // 模糊匹配
+                for (const [key, info] of Object.entries(songBpmLibrary)) {
+                    if (key.includes(q) || q.includes(key)) {
+                        songHint.textContent = `🔍 匹配: ${key} - BPM: ${info.bpm}`;
+                        songHint.className = 'song-hint match';
+                        return info;
+                    }
+                }
+                songHint.textContent = '未匹配到预设，试试打拍子或手动调节 👆';
+                songHint.className = 'song-hint';
+                return null;
+            }
+
+            songInput.addEventListener('input', () => {
+                const query = songInput.value.trim();
+                const match = checkSongMatch(query);
+                if (match) {
+                    updateBPM(match.bpm);
+                }
+            });
+
+            songInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    const match = checkSongMatch(songInput.value.trim());
+                    if (match) {
+                        updateBPM(match.bpm);
+                    }
+                    if (!isPlaying) {
+                        startAnimation();
+                    }
+                }
+            });
+
+            // ============ 预设歌曲点击 ============
+            presetScroll.addEventListener('click', (e) => {
+                const chip = e.target.closest('.preset-chip');
+                if (!chip) return;
+                const presetBpm = parseInt(chip.dataset.bpm);
+                const presetName = chip.dataset.name;
+                if (presetBpm) {
+                    updateBPM(presetBpm);
+                    songInput.value = presetName;
+                    songHint.textContent = `✅ ${presetName} - BPM: ${presetBpm}`;
+                    songHint.className = 'song-hint match';
+                    if (!isPlaying) {
+                        startAnimation();
+                    }
+                }
+            });
+
+            // ============ 按钮事件 ============
+            playBtn.addEventListener('click', togglePlay);
+            playBtn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                togglePlay();
+            });
+
+            document.getElementById('halfBpmBtn').addEventListener('click', () => {
+                updateBPM(Math.round(bpm / 2));
+            });
+            document.getElementById('doubleBpmBtn').addEventListener('click', () => {
+                updateBPM(Math.round(bpm * 2));
+            });
+            document.getElementById('resetBpmBtn').addEventListener('click', () => {
+                updateBPM(120);
+                songInput.value = '';
+                songHint.textContent = '已重置为 120 BPM 🎶';
+                songHint.className = 'song-hint';
+            });
+
+            // ============ 键盘快捷键 ============
+            document.addEventListener('keydown', (e) => {
+                switch (e.key.toLowerCase()) {
+                    case ' ':
+                        e.preventDefault();
+                        togglePlay();
+                        break;
+                    case 'arrowup':
+                        e.preventDefault();
+                        updateBPM(bpm + 1);
+                        break;
+                    case 'arrowdown':
+                        e.preventDefault();
+                        updateBPM(bpm - 1);
+                        break;
+                    case 'arrowright':
+                        e.preventDefault();
+                        updateBPM(bpm + 5);
+                        break;
+                    case 'arrowleft':
+                        e.preventDefault();
+                        updateBPM(bpm - 5);
+                        break;
+                    case 't':
+                        e.preventDefault();
+                        onTapTempo();
+                        break;
+                }
+            });
+
+            // ============ 窗口大小调整 ============
+            function handleResize() {
+                initCanvas();
+                updateSliderUI();
+                if (!isPlaying) {
+                    // 重绘静态帧
+                    drawBackground();
+                    drawGround();
+                    const ballX = canvasWidth / 2;
+                    const ballY = groundY - ballRadius;
+                    drawBall(ballX, ballY, ballRadius, 0);
+                    drawParticles();
+                }
+            }
+
+            window.addEventListener('resize', handleResize);
+            window.addEventListener('orientationchange', () => {
+                setTimeout(handleResize, 300);
+            });
+
+            // ============ 初始化 ============
+            function init() {
+                initCanvas();
+                updateSliderUI();
+                updateBPM(120);
+                // 绘制初始静态帧
+                drawBackground();
+                drawGround();
+                const ballX = canvasWidth / 2;
+                const ballY = groundY - ballRadius;
+                drawBall(ballX, ballY, ballRadius, 0);
+                // 启动渲染循环（即使暂停也渲染静态画面）
+                animationId = requestAnimationFrame(render);
+                // 初始BPM显示
+                bpmDisplay.textContent = '120';
+                sliderValue.textContent = '120';
+                songHint.textContent = '输入歌曲名或使用预设曲目 🎶';
+            }
+
+            init();
+
+            console.log('🎵 节奏弹跳球已就绪！');
+            console.log('  - 输入歌曲名自动匹配BPM');
+            console.log('  - 点击 ▶ 开始弹跳');
+            console.log('  - 使用"打拍子"按钮跟随音乐节拍');
+            console.log('  - 拖动BPM滑块精确调节');
+            console.log('  - 空格键：播放/暂停');
+            console.log('  - 方向键：微调BPM');
+            console.log('  - T键：打拍子');
+            console.log('💡 小球每次触地 = 一个节拍点！');
+        })();
+    </script>
+</body>
+</html>
